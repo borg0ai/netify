@@ -90,38 +90,62 @@ function userText(event) {
   return typeof content === 'string' ? content : collectStrings(content).join('\n');
 }
 
+// Strip list markers, numbering, and markdown decoration so that "- **Name**", "1. `Name`",
+// and "| **Name** |" all read as "Name".
+function plainLine(raw) {
+  return raw.trim()
+    .replace(/^(?:[-*+]|\d+[.)])\s+/, '')
+    .replace(/[*_`]/g, '')
+    .trim();
+}
+
+const STATUS_START = /^(used|unavailable|skipped)\b/i;
+
+// A capability row is a line that starts with the capability name, then an optional
+// "(...)" note, then a separator (":", "|", "—", "–", "-", or whitespace), then a status
+// word. Table rows use the same rule on the first cell. Status must come first, so
+// "Mattify: not used" does not count as evidence.
 function capabilityRows(text, capabilities) {
+  const names = new Map(capabilities.map((name) => [name.toLowerCase(), name]));
   const rows = [];
   for (const rawLine of text.split('\n')) {
-    const line = rawLine.trim().replace(/^[-*]\s+/, '');
-    const cells = line.split('|').map((cell) => cell.trim()).filter(Boolean);
-    const tableName = capabilities.find((name) => cells[0]?.toLowerCase() === name.toLowerCase());
-    if (tableName && cells.length > 1) rows.push([tableName, cells.slice(1).join(' | ')]);
-    if (tableName) continue;
-
-    for (const name of capabilities) {
-      if (!line.toLowerCase().startsWith(name.toLowerCase())) continue;
-      const suffix = line.slice(name.length);
-      if (!/^(?:\s+|\s*[:|—–-])/.test(suffix)) continue;
-      rows.push([name, suffix.replace(/^\s*[:|—–-]?\s*/, '')]);
-      break;
+    const line = plainLine(rawLine);
+    if (line.startsWith('|')) {
+      const cells = line.split('|').map((cell) => plainLine(cell)).filter(Boolean);
+      const name = names.get((cells[0] || '').toLowerCase());
+      if (name && cells.length > 1) {
+        const evidence = cells.slice(1).join(' | ');
+        if (STATUS_START.test(evidence)) rows.push([name, evidence]);
+      }
+      continue;
     }
+    const match = line.match(/^([\w-]+)(?:\s*\([^)]*\))?(?:\s*[:|—–-]\s*|\s+)(.*)$/);
+    if (!match) continue;
+    const name = names.get(match[1].toLowerCase());
+    if (name && STATUS_START.test(match[2])) rows.push([name, match[2]]);
   }
   return rows;
 }
 
-function hasCapabilityEvidence(rows, capability) {
-  const matching = rows.filter(([name]) => name.toLowerCase() === capability.toLowerCase());
-  return matching.some(([, evidence]) => /\b(?:used|unavailable)\b/i.test(evidence))
-    && !matching.some(([, evidence]) => /\bskipped\b/i.test(evidence));
+function statusOf(evidence) {
+  return evidence.match(STATUS_START)[1].toLowerCase();
 }
 
+function hasCapabilityEvidence(rows, capability) {
+  const matching = rows.filter(([name]) => name.toLowerCase() === capability.toLowerCase());
+  return matching.length > 0
+    && matching.every(([, evidence]) => statusOf(evidence) !== 'skipped')
+    && matching.some(([, evidence]) => ['used', 'unavailable'].includes(statusOf(evidence)));
+}
+
+// Graph capabilities must be `used`, cite the active project repository, and show the
+// index is present or init succeeded.
 function hasGraphIndexEvidence(rows, capability) {
   const matching = rows.filter(([name]) => name.toLowerCase() === capability.toLowerCase());
-  return matching.some(([, evidence]) => /\bused\b/i.test(evidence)
+  return matching.some(([, evidence]) => statusOf(evidence) === 'used'
     && /active project repository/i.test(evidence)
-    && (/(?:\binit\b.*(?:success|succeed|pass|creat)|\bindex\b.*(?:present|ready|available))/i.test(evidence))
-  ) && !matching.some(([, evidence]) => /\bskipped\b/i.test(evidence));
+    && /\bindex present\b|\binit succeeded\b|\binit\b[^;]*\bsucceed/i.test(evidence))
+    && !matching.some(([, evidence]) => statusOf(evidence) === 'skipped');
 }
 
 export function evaluate(input, fs = { readFileSync, existsSync }) {
@@ -187,7 +211,7 @@ export function evaluate(input, fs = { readFileSync, existsSync }) {
   const ok = (waived || missing.length === 0) && missingInit.length === 0;
   return ok ? { block: false } : {
     block: true,
-    msg: `BLOCKED by netify: complete the current task's capability table before editing. Missing evidence: ${[...missing, ...missingInit].join(', ')}. Recorded assistant messages with content: ${currentText.length}; content blocks scanned: ${scannedBlocks}. If transcript omitted the table, use exact user waiver: "NETIFY-WAIVE-SKILL-CHECK: all four graph indexes are present in the active project repository".`,
+    msg: `BLOCKED by netify: complete the current task's capability table before editing. Missing evidence: ${[...missing, ...missingInit].join(', ')}. Row format: "Name: used (evidence: ...)" or "Name: unavailable (evidence: ...)", status first; markdown bold, list markers, and table rows are accepted. Graph rows must be "used" and cite "active project repository" with "index present" or "init succeeded". "skipped" or "not used" does not count. Recorded assistant messages with content: ${currentText.length}; content blocks scanned: ${scannedBlocks}. If transcript omitted the table, use exact user waiver: "NETIFY-WAIVE-SKILL-CHECK: all four graph indexes are present in the active project repository".`,
   };
 }
 

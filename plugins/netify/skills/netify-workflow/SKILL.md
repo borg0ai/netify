@@ -25,6 +25,40 @@ Use for code or project work that benefits from routing among Laurenify, Karpath
 8. **Review and verify.** Reconcile worker changes, inspect the complete diff, run relevant project checks, and use ReviewGraph when available for graph-informed change review. Verify the requested behavior directly. Record important non-obvious decisions in ReasonGraph when available. Report exact checks and failures; never infer a pass.
 9. **Close the loop.** Update IssueGraph tasks when used. For an RFC-backed change, do not advance its RFC to `Implemented` or archive it until all acceptance checks pass, scoped implementation changes are committed, the commit is pushed to the authorized remote branch, and the remote branch ref is verified. Then use Specify to advance and archive the RFC. Commit and push those RFC lifecycle changes too, verify the remote contains them, and only then report the RFC closed. If commit or push is not authorized, or either push or remote verification fails, leave the RFC Approved and unarchived; report the blocker. Stage only task files. Keep release tags, GitHub Releases, and package-channel publication as separate authorized stages. Summarize changed areas, checks, remote commit, RFC state, unresolved risks, and remaining work.
 
+## Preparing the skill-check table
+
+Do this at the start of every task, and again after any new user message. Print the table before the first edit or mutating command.
+
+1. Read `.netify.json` and take its capability list in order.
+2. Write the table as its own assistant text message. Do not put it only inside a tool call: the hook reads transcript text, and a message that is still in progress may not be recorded yet.
+3. One line per capability in `.netify.json`. Start the line with the exact capability name, then a colon, then the status and evidence. Keep the name spelled exactly as in the config. The format is:
+
+   ```
+   Laurenify: used (evidence: read plugins/laurenify/skills/architect/SKILL.md; applied to this change)
+   Karpathify: used (evidence: read ~/.claude/skills/karpathify/SKILL.md; routed to agentic-engineering)
+   Mattify: used (evidence: read engineering/tdd/SKILL.md; test-first method applied)
+   Specify: used (evidence: ran `specify.mjs validate <rfc>`; output OK)
+   Designify: used (evidence: read designify SKILL.md; brainstorming stage applied)
+   Birdify: used (evidence: ran `birdify doctor`; output OK)
+   Graphify: used (evidence: ran `graphify query <term>`; returned nodes)
+   netify-worktree-pr: used (evidence: ran ask-first gate; no worktree created)
+   ReasonGraph: used (evidence: active project repository <absolute path>; index present)
+   CodeGraph: used (evidence: active project repository <absolute path>; index present)
+   ReviewGraph: used (evidence: active project repository <absolute path>; index present)
+   IssueGraph: used (evidence: active project repository <absolute path>; init succeeded: `issuegraph init` returned success)
+   ```
+
+   Rules for each line:
+   - Status is exactly `used` or `unavailable`. Never `skipped`.
+   - `used` needs evidence you produced in this task: the file you read, the command you ran, and its result.
+   - `unavailable` needs the error or the missing path as evidence.
+   - Graph lines must contain `active project repository` and either `index present` or `init succeeded`.
+   - The example text is a format guide only. Replace every part with your own evidence. Never copy an example line as evidence.
+4. If a graph index directory is missing, run its init from the project root first, then write the `init succeeded` line with the real output.
+5. `netify-worktree-pr` is `used` once you have run its ask-first gate. Create nothing without approval.
+
+If a row cannot be filled with real evidence, do the missing work first. Do not write placeholder evidence.
+
 ## Project graph-index gate
 
 The repository containing `.netify.json` is the active project repository. Initialize and query CodeGraph, IssueGraph, ReasonGraph, and ReviewGraph indexes there; agent tool installation paths do not own project indexes. If an index is missing, run its documented init command from the active project repository and verify success before graph use. Missing indexes cannot be marked `unavailable` or `skipped`; failed init blocks graph-dependent work. Graph init is allowed before the capability table so the table can cite the seeded index. Do not write IssueGraph tracker data unless the task authorizes it.

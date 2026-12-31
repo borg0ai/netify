@@ -87,3 +87,39 @@ test('init filenames, arrows, and placeholder text do not look like mutations', 
   const bash = (command) => evaluate({ ...s, tool_name: 'Bash', tool_input: { command } }).block;
   for (const c of ['rg init.go src/foo.go', 'node -e "const f = x => x"', 'echo "<session>"']) assert.equal(bash(c), false, c);
 });
+
+const plainLines = (lines) => lines.map((cap) => `${cap}: ${graphCaps.has(cap) ? 'used (evidence: active project repository /repo; index present)' : 'used (ran)'}`);
+const decorated = {
+  bold: (line) => `- **${line.split(':')[0]}**:${line.slice(line.indexOf(':') + 1)}`,
+  numbered: (line) => `1. ${line}`,
+  backtick: (line) => `\`${line.split(':')[0]}\`:${line.slice(line.indexOf(':') + 1)}`,
+  parenthetical: (line) => line.replace(/^([\w-]+):/, '$1 (skill):'),
+};
+
+for (const [style, decorate] of Object.entries(decorated)) {
+  test(`capability rows in ${style} style count as evidence`, () => {
+    const body = plainLines(DEFAULTS).map(decorate).join('\n');
+    const s = setup({ config: DEFAULTS, events: [user('hi'), skill, text(body)] });
+    assert.equal(evaluate(edit(s)).block, false);
+  });
+}
+
+test('bold capability names in a table count as evidence', () => {
+  const rows = DEFAULTS.map((c) => `| **${c}** | ${graphCaps.has(c) ? 'used (evidence: active project repository /repo; index present)' : 'used (ran)'} |`).join('\n');
+  const s = setup({ config: DEFAULTS, events: [user('hi'), skill, text(rows)] });
+  assert.equal(evaluate(edit(s)).block, false);
+});
+
+test('status must come first: "not used" does not count as evidence', () => {
+  const body = plainLines(DEFAULTS).map((line) => (line.startsWith('Mattify') ? 'Mattify: not used' : line)).join('\n');
+  const s = setup({ config: DEFAULTS, events: [user('hi'), skill, text(body)] });
+  const r = evaluate(edit(s));
+  assert.equal(r.block, true);
+  assert.match(r.msg, /Mattify/);
+});
+
+test('graph row marked unavailable does not satisfy the index requirement', () => {
+  const body = plainLines(DEFAULTS).map((line) => (line.startsWith('CodeGraph') ? 'CodeGraph: unavailable (evidence: missing path .codegraph)' : line)).join('\n');
+  const s = setup({ config: DEFAULTS, events: [user('hi'), skill, text(body)] });
+  assert.equal(evaluate(edit(s)).block, true);
+});
