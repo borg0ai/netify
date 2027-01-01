@@ -1,6 +1,6 @@
 # RFC 0007: Use PLUGIN_ROOT in Codex hook artifacts
 
-**Status:** Approved
+**Status:** Implemented
 
 ## Summary
 
