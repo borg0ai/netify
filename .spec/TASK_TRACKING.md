@@ -1,5 +1,9 @@
 # Task Tracking
 
+## Active
+
+- [ ] Implement RFC 0007: Use PLUGIN_ROOT in Codex hook artifacts (RFC 0007)
+
 ## Done
 - [x] Implement RFC 0001: Netify reusable plugin (Umbrella) (RFC 0001)
   - [x] Implement RFC 0002: Netify enforcement hook and .netify.json (child of 0001) (RFC 0002)

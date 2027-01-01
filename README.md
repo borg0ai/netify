@@ -2,7 +2,7 @@
 
 Netify runs every listed skill and graph on every engineering task, coordinated by agents, with evidence for each completion claim. A hook enforces it.
 
-Release `0.3.2` seeds graph indexes in the active project repository and keeps RFCs open until implementation and closure commits are pushed and verified.
+Release `0.3.3` uses the installed plugin root in Codex hook artifacts, seeds graph indexes in the active project repository, and keeps RFCs open until implementation and closure commits are pushed and verified.
 
 ## What is in the plugin
 
